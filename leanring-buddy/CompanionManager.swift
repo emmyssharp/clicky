@@ -70,7 +70,7 @@ final class CompanionManager: ObservableObject {
 
     /// Base URL for the Cloudflare Worker proxy. All API requests route
     /// through this so keys never ship in the app binary.
-    private static let workerBaseURL = "https://your-worker-name.your-subdomain.workers.dev"
+    private static let workerBaseURL = "https://clicky-proxy.emmysharp-clicky.workers.dev"
 
     private lazy var claudeAPI: ClaudeAPI = {
         return ClaudeAPI(proxyURL: "\(Self.workerBaseURL)/chat", model: selectedModel)
@@ -537,6 +537,37 @@ final class CompanionManager: ObservableObject {
         case .none:
             break
         }
+    }
+
+    /// Handles a text message typed in the panel's text input field.
+    /// Shows the overlay transiently if the cursor is hidden, dismisses the panel,
+    /// and sends the typed text through the same Claude pipeline as push-to-talk.
+    func handleTextInputSubmission(textInput: String) {
+        let trimmedText = textInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty else { return }
+
+        // Cancel any pending transient hide so the overlay stays visible
+        transientHideTask?.cancel()
+        transientHideTask = nil
+
+        // If the cursor is hidden, bring it back transiently for this interaction
+        if !isClickyCursorEnabled && !isOverlayVisible {
+            overlayWindowManager.hasShownOverlayBefore = true
+            overlayWindowManager.showOverlay(onScreens: NSScreen.screens, companionManager: self)
+            isOverlayVisible = true
+        }
+
+        // Dismiss the menu bar panel so it doesn't cover the screen
+        NotificationCenter.default.post(name: .clickyDismissPanel, object: nil)
+
+        // Cancel any in-progress response and clear pointing state
+        currentResponseTask?.cancel()
+        elevenLabsTTSClient.stopPlayback()
+        clearDetectedElementLocation()
+
+        lastTranscript = trimmedText
+        ClickyAnalytics.trackUserMessageSent(transcript: trimmedText)
+        sendTranscriptToClaudeWithScreenshot(transcript: trimmedText)
     }
 
     // MARK: - Companion Prompt

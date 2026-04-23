@@ -13,6 +13,7 @@ import SwiftUI
 struct CompanionPanelView: View {
     @ObservedObject var companionManager: CompanionManager
     @State private var emailInput: String = ""
+    @State private var textMessageInput: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,6 +27,12 @@ struct CompanionPanelView: View {
                 .padding(.horizontal, 16)
 
             if companionManager.hasCompletedOnboarding && companionManager.allPermissionsGranted {
+                Spacer()
+                    .frame(height: 10)
+
+                textInputRow
+                    .padding(.horizontal, 16)
+
                 Spacer()
                     .frame(height: 12)
 
@@ -127,7 +134,7 @@ struct CompanionPanelView: View {
     @ViewBuilder
     private var permissionsCopySection: some View {
         if companionManager.hasCompletedOnboarding && companionManager.allPermissionsGranted {
-            Text("Hold Control+Option to talk.")
+            Text("Hold Control+Option to talk, or type below.")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(DS.Colors.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -177,6 +184,50 @@ struct CompanionPanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    // MARK: - Text Input
+
+    private var textInputRow: some View {
+        HStack(spacing: 8) {
+            TextField("Type a message...", text: $textMessageInput)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundColor(DS.Colors.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.CornerRadius.medium, style: .continuous)
+                        .fill(Color.white.opacity(0.08))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.CornerRadius.medium, style: .continuous)
+                        .stroke(DS.Colors.borderSubtle, lineWidth: 0.5)
+                )
+                .onSubmit {
+                    submitTextMessage()
+                }
+
+            Button(action: submitTextMessage) {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundColor(
+                        textMessageInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? DS.Colors.accent.opacity(0.35)
+                            : DS.Colors.accent
+                    )
+            }
+            .buttonStyle(.plain)
+            .pointerCursor()
+            .disabled(textMessageInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    private func submitTextMessage() {
+        let trimmedText = textMessageInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty else { return }
+        textMessageInput = ""
+        companionManager.handleTextInputSubmission(textInput: trimmedText)
     }
 
     // MARK: - Email + Start Button
